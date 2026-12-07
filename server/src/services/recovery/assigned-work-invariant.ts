@@ -46,6 +46,7 @@ export const WAITING_REASONS = [
   "conversation",
   "awaiting_first_message",
   "board_confirmation",
+  "async_http_agent",
 ] as const;
 export type WaitingReason = (typeof WAITING_REASONS)[number];
 
@@ -180,7 +181,7 @@ export type AssignedWorkFacts = {
    * task's saved files must be recovered before any run can start. */
   savedWorkRecovery?: SavedWorkRecoveryFact | null;
   workspaceWriterRefused?: boolean;
-  agent: { status: string; invokable: boolean; updatedAt?: Date } | null;
+  agent: { status: string; invokable: boolean; updatedAt?: Date; asyncHttp?: boolean } | null;
   companyPaused: boolean;
   pauseHold: boolean;
   budgetStop: boolean;
@@ -337,6 +338,7 @@ function waitingReason(facts: AssignedWorkFacts, now: Date): WaitingReason | nul
   if (facts.budgetStop) return "budget";
   if (facts.companyPaused) return "company_paused";
   if (facts.pauseHold || !facts.agent || !facts.agent.invokable) return "agent_paused";
+  if (facts.agent.asyncHttp === true && issue.status !== "blocked") return "async_http_agent";
   if (facts.sessionGoal === "paused") return "user_stop";
   if (facts.latestRun?.operatorStopped) return "user_stop";
   const action = facts.activeRecoveryAction;

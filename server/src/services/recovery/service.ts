@@ -42,6 +42,7 @@ import { isIssueReviewPathRecoveryRun } from "./review-path-recovery.js";
 import { escalateExhaustedIssueReviewPathRecovery } from "./review-path-recovery-escalation.js";
 import { executionRetryAccounting, INTERRUPTED_PREPARATION_RETRY_REASON } from "../execution-recovery-attempt.js";
 import { assignedWorkSweep, type AssignedWorkDeps } from "./assigned-work-sweep.js";
+import { shouldSkipDispositionRepairForAsyncHttp } from "../async-continuation-http.js";
 import { isExplicitContinuationRetryClaim } from "../explicit-continuation-retry-claim.js";
 import {
   decideLegacyContinuation, legacyDispositionEpisode, legacyDispositionFingerprint,
@@ -4194,6 +4195,15 @@ export function recoveryService(
       .then((rows) => rows[0] ?? null);
     if (!current || current.status === "done" || current.status === "cancelled")
       return "skipped";
+
+    if (latestRun?.status === "succeeded" && latestRun.agentId && current.assigneeAgentId === latestRun.agentId) {
+      const asyncAgent = await getAgent(latestRun.agentId);
+      if (shouldSkipDispositionRepairForAsyncHttp({
+        latestRun,
+        assigneeAgentId: current.assigneeAgentId,
+        agent: asyncAgent,
+      })) return "skipped";
+    }
 
     const episode = options.legacyEpisode ?? (
       parseObject(parseObject(latestRun?.contextSnapshot).legacyDispositionEpisode).id && latestRun

@@ -12,6 +12,7 @@ import {
 import { NATIVE_RESPONSE_WAKE_WAITING_REASON } from "../native-runtime/status-arbiter.js";
 import { taskClosedByAgentSql, TEMPORARY_REFUSAL_TRIGGERS } from "../work-intent-outbox.js";
 import { deliveredQueuedCommentIds } from "../queued-comment-delivery.js";
+import { ASYNC_CONTINUATION_AGENT_IDS_ENV } from "../async-continuation-http.js";
 import { logger } from "../../middleware/logger.js";
 import { getServerProcessStartedAt } from "../../server-info.js";
 import { persistActivity } from "../activity-log.js";
@@ -515,6 +516,10 @@ export async function checkUserCommentsWithoutWake(db: Db, now: Date, limit: num
         and c.author_agent_id is null and c.created_by_run_id is null
         and c.created_at >= ${since}::timestamptz
         and i.assignee_agent_id is not null and i.conversation_agent_id is null
+        and not exists (select 1 from agents async_ag where async_ag.id = i.assignee_agent_id
+          and async_ag.adapter_type = 'http'
+          and (async_ag.adapter_config->>'asyncContinuationOnSuccess' = 'true'
+            or async_ag.id::text = any(string_to_array(replace(${process.env[ASYNC_CONTINUATION_AGENT_IDS_ENV] ?? ""}, ' ', ''), ','))))
         and (i.status in ('todo', 'in_progress')
           or (i.status = 'done' and ${taskClosedByAgentSql(sql`c.company_id`, sql`c.issue_id`)}))
         and i.execution_run_id is null

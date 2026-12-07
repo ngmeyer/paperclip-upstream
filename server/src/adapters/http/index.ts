@@ -18,5 +18,6 @@ Core fields:
 - headers (object, optional): request headers
 - payloadTemplate (object, optional): JSON payload template
 - timeoutSec (number, optional): request timeout in seconds
+- asyncContinuationOnSuccess (boolean, optional): treat a 2xx webhook response as a completed handoff and do not start a follow-up wake
 `,
 };
